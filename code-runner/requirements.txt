@@ -1,0 +1,6 @@
+gunicorn
+numpy
+scipy
+fastapi
+gunicorn
+uvicorn

@@ -1,0 +1,86 @@
+services:
+  lsp-backend:
+    build:
+      context: ./lsp-backend
+      dockerfile: Dockerfile
+    ports:
+      - "30001:30001"
+    environment:
+      - PORT=30001
+      - SERVER_BACKEND_URL=http://api-server:8000
+    networks:
+      - app-network
+
+  algogpt-frontend:
+    build:
+      context: ./algogpt-frontend
+      dockerfile: Dockerfile
+      args:
+        - NEXT_PUBLIC_FIREBASE_API_KEY=${NEXT_PUBLIC_FIREBASE_API_KEY}
+        - NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=${NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN}
+        - NEXT_PUBLIC_FIREBASE_PROJECT_ID=${NEXT_PUBLIC_FIREBASE_PROJECT_ID}
+        - NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=${NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET}
+        - NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=${NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID}
+        - NEXT_PUBLIC_FIREBASE_APP_ID=${NEXT_PUBLIC_FIREBASE_APP_ID}
+        - NEXT_PUBLIC_API_URL=http://api-server:8000
+        - NEXT_PUBLIC_WS_URL=ws://api-server:8000
+        - NEXT_PUBLIC_LSP_HOST=lsp-backend
+        - NEXT_PUBLIC_LSP_PORT=30001
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - HOSTNAME=0.0.0.0
+      - NEXT_PUBLIC_FIREBASE_API_KEY=${NEXT_PUBLIC_FIREBASE_API_KEY}
+      - NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=${NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN}
+      - NEXT_PUBLIC_FIREBASE_PROJECT_ID=${NEXT_PUBLIC_FIREBASE_PROJECT_ID}
+      - NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=${NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET}
+      - NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=${NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID}
+      - NEXT_PUBLIC_FIREBASE_APP_ID=${NEXT_PUBLIC_FIREBASE_APP_ID}
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+      - NEXT_PUBLIC_WS_URL=ws://localhost:8000
+      - NEXT_PUBLIC_LSP_HOST=localhost
+      - NEXT_PUBLIC_LSP_PORT=30001
+    depends_on:
+      - lsp-backend
+    networks:
+      - app-network
+      
+  api-server:
+    build:
+      context: ./server 
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./shared_resources:/server/shared_resources
+    environment:
+      - DATABASE_URL=postgresql://algogpt_admin:password@host.docker.internal:5432/algogpt_database
+      - CODE_RUNNER_URL=http://code-runner:5000
+      - PYTHONPATH=/server
+      - FRONTEND_URL=http://localhost:3000
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - app-network
+    command: ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+  code-runner:
+    build:
+      context: ./code-runner
+      dockerfile: Dockerfile
+    ports:
+      - "5001:5000"
+    command: ["python", "-m", "uvicorn", "codeExecution:app", "--host", "0.0.0.0", "--port", "5000"]
+    networks:
+      - app-network
+    environment:
+      - PYTHONUNBUFFERED=1
+      - SERVER_BACKEND_URL=http://api-server:8000
+    volumes:
+      - ./shared_resources:/code-runner/shared_resources
+
+networks:
+  app-network:
+    driver: bridge
